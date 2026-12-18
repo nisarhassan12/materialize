@@ -46,9 +46,9 @@ export const NavItem = (props: NavItemProps) => {
     >
       <NavLink
         href={props.href}
-        onClick={() => {
+        onClick={(event) => {
           props.closeMenu?.();
-          props.onClick?.();
+          props.onClick?.(event);
         }}
         width={props.isCollapsed ? undefined : "100%"}
         state={props.state}

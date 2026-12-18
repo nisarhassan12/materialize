@@ -51,7 +51,6 @@ import {
   MZ_DEBUG_SELF_MANAGED_URL,
   SUPPORT_EMAIL,
 } from "~/externalUrls";
-import { useHideIntercomLauncher } from "~/hooks/useIntercom";
 import { CheckmarkIcon, ChevronLeftIcon } from "~/icons";
 import {
   currentEnvironmentState,
@@ -663,8 +662,6 @@ export const NewSupportTicketDrawer = ({
   organizationName,
 }: NewSupportTicketDrawerProps) => {
   const { colors } = useTheme<MaterializeTheme>();
-  // The Messenger launcher floats over the drawer's footer buttons.
-  useHideIntercomLauncher(isOpen);
   const submit = useCreateSupportTicket();
   const startOver = () => submit.reset();
   const sent =

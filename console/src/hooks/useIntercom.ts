@@ -53,11 +53,10 @@ const getIdentifiedJwt = () => identifiedJwt;
 let bootedFor: string | null | undefined;
 
 /**
- * How many open drawers want the launcher hidden, see
- * `useHideIntercomLauncher`. A boot starts a new session, which shows the
- * launcher again, so each boot hides it while this is above zero.
+ * Whether the signed-in console is mounted. It opens the Messenger from the
+ * side nav, so Intercom's own launcher only shows on the signed-out pages.
  */
-let launcherHiders = 0;
+let isSignedIn = false;
 
 /**
  * Boots the Messenger for the user with this JWT, or anonymously.
@@ -72,7 +71,7 @@ function bootMessenger(jwt: string | null) {
   const settings = {
     app_id: APP_ID,
     ...(jwt ? { intercom_user_jwt: jwt } : {}),
-    ...(launcherHiders > 0 ? { hide_default_launcher: true } : {}),
+    ...(isSignedIn ? { hide_default_launcher: true } : {}),
   };
   // `window.Intercom` exists once anything has loaded the Messenger.
   if (bootedFor === undefined && !window.Intercom) {
@@ -101,38 +100,21 @@ export function useIntercom() {
   const jwt = intercomJwt?.jwt;
 
   useEffect(() => {
+    isSignedIn = true;
+    // Hides the anonymous session's launcher while the JWT loads.
+    if (window.Intercom) update({ hide_default_launcher: true });
+    // Signing out unmounts this, so the next person at the browser doesn't
+    // get the user's Messenger session.
+    return () => {
+      isSignedIn = false;
+      if (bootedFor) bootMessenger(null);
+      else if (window.Intercom) update({ hide_default_launcher: false });
+    };
+  }, []);
+
+  useEffect(() => {
     if (jwt) bootMessenger(jwt);
   }, [jwt]);
-
-  // Signing out unmounts this, so the next person at the browser doesn't get
-  // the user's Messenger session.
-  useEffect(
-    () => () => {
-      if (bootedFor) bootMessenger(null);
-    },
-    [],
-  );
-}
-
-/**
- * Hides the Messenger's launcher while `hidden`, for drawers whose buttons it
- * would cover (it sits over the bottom-right corner). It stays hidden if the
- * Messenger boots again meanwhile, as it does when the user signs in, and
- * until every drawer that hid it has closed.
- */
-export function useHideIntercomLauncher(hidden: boolean) {
-  useEffect(() => {
-    if (!hidden) return;
-    launcherHiders += 1;
-    // Before the first boot there's nothing to update: the boot hides it.
-    if (window.Intercom) update({ hide_default_launcher: true });
-    return () => {
-      launcherHiders -= 1;
-      if (launcherHiders === 0 && window.Intercom) {
-        update({ hide_default_launcher: false });
-      }
-    };
-  }, [hidden]);
 }
 
 /**
@@ -315,7 +297,7 @@ export function resetMessengerStateForTests() {
   messengerState.isShown = false;
   messengerState.shownAt = 0;
   bootedFor = undefined;
-  launcherHiders = 0;
+  isSignedIn = false;
   setIdentifiedJwt(null);
 }
 

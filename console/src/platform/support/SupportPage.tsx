@@ -49,14 +49,12 @@ import {
 } from "~/externalUrls";
 import { useFlags } from "~/hooks/useFlags";
 import {
-  isIntercomIdentifiedWith,
   openIntercomMessenger,
   openIntercomNewConversation,
   useCurrentIntercomJwt,
   useIntercomUnreadCount,
   useIsIntercomIdentified,
 } from "~/hooks/useIntercom";
-import { useToast } from "~/hooks/useToast";
 import { InfoIcon } from "~/icons";
 import {
   MainContentContainer,
@@ -78,13 +76,12 @@ import { EXTERNAL_LINK_PROPS } from "./externalLink";
 import { NewSupportTicketDrawer } from "./NewSupportTicketDrawer";
 import { isTicketsUnavailableError, useSupportTickets } from "./queries";
 import { SupportTicketModal, SupportTicketsTable } from "./SupportTickets";
+import { usePreferIntercom } from "./usePreferIntercom";
 
 export const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}`;
 export const OUTAGE_MAILTO = `${SUPPORT_MAILTO}?subject=${encodeURIComponent(
   "Urgent: production outage",
 )}`;
-
-type OpenMessenger = (onUnavailable: () => void) => boolean;
 
 /**
  * Where outage reports go while the ticket form is off: the Messenger's
@@ -97,48 +94,6 @@ type OutageLink = {
 
 /** The outage form. */
 const NEW_OUTAGE_TICKET_PATH = `${NEW_SUPPORT_TICKET_PATH}?severity=urgent`;
-
-/**
- * Returns click handlers that open the Intercom Messenger instead of
- * following the link when the Messenger is booted with the signed-in user's
- * JWT.
- * Otherwise the link's href (email or the Help Center) is the fallback,
- * including when the Messenger reports booted but never appears. This checks
- * at click time, so a late boot is picked up without waiting for the next
- * readiness check.
- *
- * A Messenger that never appears is only noticed seconds after the click, too
- * late to open a new tab without the popup blocker stepping in, so a new-tab
- * fallback is offered as a link in a toast instead.
- */
-const usePreferIntercom = (jwt: string | undefined) => {
-  const toast = useToast({ status: "error", duration: 10_000 });
-  return (open: OpenMessenger) => (event: React.MouseEvent<HTMLElement>) => {
-    const link = event.currentTarget;
-    const followLink = () => {
-      const href = link.getAttribute("href");
-      if (!href) return;
-      if (link.getAttribute("target") !== "_blank") {
-        window.location.assign(href);
-        return;
-      }
-      toast({
-        isClosable: true,
-        description: (
-          <>
-            Chat didn&apos;t open.{" "}
-            <TextLink href={href} isExternal>
-              Continue in a new tab ↗
-            </TextLink>
-          </>
-        ),
-      });
-    };
-    if (isIntercomIdentifiedWith(jwt) && open(followLink)) {
-      event.preventDefault();
-    }
-  };
-};
 
 const statusPageButtonProps = (href: string) => ({
   as: "a" as const,

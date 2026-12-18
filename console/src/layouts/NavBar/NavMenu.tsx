@@ -26,17 +26,24 @@ import { useCanViewUsage } from "~/api/auth";
 import ConnectDrawer from "~/components/connect/ConnectDrawer";
 import FreeTrialNotice from "~/components/FreeTrialNotice";
 import { AppConfigSwitch, CloudRuntimeConfig } from "~/config/AppConfigSwitch";
+import { HELP_CENTER_URL } from "~/externalUrls";
 import { useFlags } from "~/hooks/useFlags";
-import { useIntercomUnreadCount } from "~/hooks/useIntercom";
+import {
+  openIntercomMessenger,
+  useCurrentIntercomJwt,
+  useIntercomUnreadCount,
+} from "~/hooks/useIntercom";
 import { useIsSuperUser } from "~/hooks/useIsSuperUser";
 import { shellPath, SUPPORT_PAGE_PATH } from "~/platform/routeHelpers";
 import {
   supportTicketsQueryOptions,
   useTicketOwner,
 } from "~/platform/support/queries";
+import { usePreferIntercom } from "~/platform/support/usePreferIntercom";
 import { useRegionSlug } from "~/store/environments";
 import { MonitorIcon } from "~/svg/Monitor";
 import AdminIcon from "~/svg/nav/AdminIcon";
+import ChatIcon from "~/svg/nav/ChatIcon";
 import { ClustersIcon } from "~/svg/nav/ClustersIcon";
 import { DataIcon } from "~/svg/nav/DataIcon";
 import HelpIcon from "~/svg/nav/HelpIcon";
@@ -53,7 +60,7 @@ export type NavItemType = {
   icon?: JSX.Element;
   label: string;
   navItems?: NavItemType[];
-  onClick?: () => void;
+  onClick?: (event: React.MouseEvent<HTMLElement>) => void;
   forceShow?: boolean;
   /** Accessible label for an attention dot after the label, e.g. "New reply". */
   indicatorLabel?: string;
@@ -249,6 +256,57 @@ const useSelfManagedNavMenuItems = () => {
 };
 
 /**
+ * Opens the Intercom Messenger, in place of Intercom's floating launcher,
+ * which covered page controls. Cloud only, like the support page.
+ */
+export const ChatNavItem = ({
+  isCollapsed,
+  closeMenu,
+}: {
+  isCollapsed?: boolean;
+  closeMenu?: () => void;
+}) => (
+  <AppConfigSwitch
+    cloudConfigElement={({ runtimeConfig }) =>
+      runtimeConfig.isImpersonating ? null : (
+        <CloudChatNavItem isCollapsed={isCollapsed} closeMenu={closeMenu} />
+      )
+    }
+  />
+);
+
+const CloudChatNavItem = ({
+  isCollapsed,
+  closeMenu,
+}: {
+  isCollapsed?: boolean;
+  closeMenu?: () => void;
+}) => {
+  const preferIntercom = usePreferIntercom(useCurrentIntercomJwt());
+  const unreadCount = useIntercomUnreadCount();
+
+  return (
+    <Box mx="2" width={isCollapsed ? undefined : "calc(100% - 16px)"}>
+      <NavItem
+        // Matty also answers in the Help Center, for when the Messenger
+        // isn't available.
+        href={HELP_CENTER_URL}
+        onClick={preferIntercom(openIntercomMessenger)}
+        icon={<ChatIcon />}
+        label="Chat"
+        indicatorLabel={
+          unreadCount > 0
+            ? `${unreadCount} unread ${unreadCount === 1 ? "message" : "messages"}`
+            : undefined
+        }
+        isCollapsed={isCollapsed}
+        closeMenu={closeMenu}
+      />
+    </Box>
+  );
+};
+
+/**
  * Persistent entry point to the support page. Cloud only, since the page
  * relies on the Cloud organization and the Intercom identity.
  */
@@ -284,7 +342,6 @@ const CloudSupportNavItem = ({
   isCollapsed?: boolean;
   closeMenu?: () => void;
 }) => {
-  const unreadCount = useIntercomUnreadCount();
   const queryClient = useQueryClient();
   const owner = useTicketOwner();
   // Start loading the tickets on hover or focus, so they're often there by
@@ -303,11 +360,6 @@ const CloudSupportNavItem = ({
         href={SUPPORT_PAGE_PATH}
         icon={<HelpIcon />}
         label="Help and support"
-        indicatorLabel={
-          unreadCount > 0
-            ? `${unreadCount} unread support ${unreadCount === 1 ? "reply" : "replies"}`
-            : undefined
-        }
         isCollapsed={isCollapsed}
         closeMenu={closeMenu}
       />
@@ -359,6 +411,7 @@ const NavMenuMobile = (props: {
       </VStack>
       <Spacer />
       <VStack align="stretch">
+        <ChatNavItem closeMenu={props.closeMenu} />
         <SupportNavItem closeMenu={props.closeMenu} />
         <FreeTrialNotice />
         <VStack>

@@ -43,6 +43,7 @@ import { AccountOnlyNavContext } from "./NavBar/AccountOnlyNavContext";
 import { CreateObjectButton } from "./NavBar/CreateObjectButton";
 import { HideIfEnvironmentDisabled } from "./NavBar/NavItem";
 import {
+  ChatNavItem,
   CloudNavMenu,
   ConnectMenuItem,
   SelfManagedNavMenu,
@@ -267,6 +268,7 @@ export const NavBar = ({ isCollapsed, accountOnly }: NavBarProps) => {
           gap={{ base: "4", lg: "0" }}
           py={{ base: 0, lg: 2 }}
         >
+          {!isMobile && <ChatNavItem isCollapsed={isCollapsed} />}
           {!isMobile && <SupportNavItem isCollapsed={isCollapsed} />}
           {!isMobile && (
             <AppConfigSwitch

@@ -89,10 +89,10 @@ describe("SupportNavItem", () => {
     expect(screen.queryByText("Help and support")).toBeNull();
   });
 
-  it("links to the support page without a dot when nothing is unread", async () => {
+  it("links to the support page, with unread replies shown on Chat instead", async () => {
     setFlag(true);
     vi.mocked(onUnreadCountChange).mockImplementation((callback) =>
-      callback(0),
+      callback(1),
     );
     bootIntercom();
     await renderComponent(<SupportNavItemWithIntercom />);
@@ -123,32 +123,5 @@ describe("SupportNavItem", () => {
     // Only the first page; the support page loads the rest.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(ticketRequests).toBe(1);
-  });
-
-  it("shows a dot driven by the Messenger's unread count", async () => {
-    setFlag(true);
-    vi.mocked(onUnreadCountChange).mockImplementation((callback) =>
-      callback(1),
-    );
-    bootIntercom();
-    await renderComponent(<SupportNavItemWithIntercom />);
-
-    expect(await screen.findByTestId("nav-indicator")).toHaveAttribute(
-      "aria-label",
-      "1 unread support reply",
-    );
-  });
-
-  it("shows no dot when Intercom has not booted", async () => {
-    setFlag(true);
-    vi.mocked(onUnreadCountChange).mockImplementation((callback) =>
-      callback(3),
-    );
-    await renderComponent(<SupportNavItemWithIntercom />);
-
-    expect(
-      await screen.findByRole("link", { name: /Help and support/ }),
-    ).toBeVisible();
-    expect(screen.queryByTestId("nav-indicator")).toBeNull();
   });
 });

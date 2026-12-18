@@ -26,7 +26,6 @@ import {
   isIntercomIdentifiedWith,
   openIntercomNewConversation,
   resetMessengerStateForTests,
-  useHideIntercomLauncher,
   useIntercom,
   useIntercomAnonymous,
   useIsIntercomIdentified,
@@ -250,6 +249,7 @@ describe("Messenger identity", () => {
     expect(boot).toHaveBeenCalledWith({
       app_id: expect.any(String),
       intercom_user_jwt: auth.userJwt,
+      hide_default_launcher: true,
     });
     // The anonymous session ends before the user's starts.
     expect(vi.mocked(shutdown).mock.invocationCallOrder[0]).toBeLessThan(
@@ -271,6 +271,7 @@ describe("Messenger identity", () => {
     expect(boot).toHaveBeenLastCalledWith({
       app_id: expect.any(String),
       intercom_user_jwt: "other-jwt",
+      hide_default_launcher: true,
     });
   });
 
@@ -361,7 +362,7 @@ describe("openIntercomNewConversation", () => {
   });
 });
 
-describe("useHideIntercomLauncher", () => {
+describe("Intercom's launcher", () => {
   beforeEach(() => {
     resetMessengerStateForTests();
     auth.jwt = auth.userJwt;
@@ -375,28 +376,19 @@ describe("useHideIntercomLauncher", () => {
     delete (window as unknown as { Intercom?: IntercomStub }).Intercom;
   });
 
-  /** A drawer that hides the launcher while it's open. */
-  const drawer = (isOpen: boolean) =>
-    renderHook(({ open }) => useHideIntercomLauncher(open), {
-      initialProps: { open: isOpen },
-    });
-
-  it("hides the launcher while the drawer is open", () => {
+  it("shows before sign-in", () => {
     renderHook(() => useIntercomAnonymous());
-    const { rerender } = drawer(true);
-    expect(update).toHaveBeenLastCalledWith({ hide_default_launcher: true });
 
-    rerender({ open: false });
-    expect(update).toHaveBeenLastCalledWith({ hide_default_launcher: false });
+    expect(Intercom).toHaveBeenCalledWith({ app_id: expect.any(String) });
+    expect(update).not.toHaveBeenCalled();
   });
 
-  it("keeps it hidden when the user signs in with the drawer open", () => {
+  it("is hidden once signed in, since the side nav opens the Messenger", () => {
     renderHook(() => useIntercomAnonymous());
-    drawer(true);
 
-    // Signing in starts a new session, which would show the launcher.
     identify();
 
+    expect(update).toHaveBeenCalledWith({ hide_default_launcher: true });
     expect(boot).toHaveBeenLastCalledWith({
       app_id: expect.any(String),
       intercom_user_jwt: auth.userJwt,
@@ -404,9 +396,19 @@ describe("useHideIntercomLauncher", () => {
     });
   });
 
-  it("boots with it hidden when the drawer opens before the Messenger loads", () => {
-    drawer(true);
-    expect(update).not.toHaveBeenCalled();
+  it("is hidden while the user's JWT loads", () => {
+    auth.jwt = "";
+    renderHook(() => useIntercomAnonymous());
+
+    identify();
+
+    expect(update).toHaveBeenLastCalledWith({ hide_default_launcher: true });
+    expect(boot).not.toHaveBeenCalled();
+  });
+
+  it("boots hidden when the console mounts before the anonymous boot", () => {
+    auth.jwt = "";
+    identify();
 
     renderHook(() => useIntercomAnonymous());
 
@@ -416,29 +418,23 @@ describe("useHideIntercomLauncher", () => {
     });
   });
 
-  it("keeps it hidden until every drawer that hid it has closed", () => {
+  it("shows again after sign-out", () => {
     renderHook(() => useIntercomAnonymous());
-    const first = drawer(true);
-    const second = drawer(true);
-    vi.mocked(update).mockClear();
+    const { unmount } = identify();
 
-    first.rerender({ open: false });
-    expect(update).not.toHaveBeenCalled();
+    unmount();
 
-    second.rerender({ open: false });
-    expect(update).toHaveBeenCalledWith({ hide_default_launcher: false });
+    expect(boot).toHaveBeenLastCalledWith({ app_id: expect.any(String) });
   });
 
-  it("shows it after a sign-in once the drawer has closed", () => {
+  it("shows again after sign-out when the JWT never loaded", () => {
+    auth.jwt = "";
     renderHook(() => useIntercomAnonymous());
-    const { rerender } = drawer(true);
-    rerender({ open: false });
+    const { unmount } = identify();
 
-    identify();
+    unmount();
 
-    expect(boot).toHaveBeenLastCalledWith({
-      app_id: expect.any(String),
-      intercom_user_jwt: auth.userJwt,
-    });
+    expect(update).toHaveBeenLastCalledWith({ hide_default_launcher: false });
+    expect(boot).not.toHaveBeenCalled();
   });
 });
